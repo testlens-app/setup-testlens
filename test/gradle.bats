@@ -5,6 +5,7 @@ load node_modules/bats-support/load
 load node_modules/bats-assert/load
 
 setup() {
+  REAL_HOME="$HOME"
   _common_setup
   GRADLE_HOME="$TEST_TMP/gradle-home"
 }
@@ -67,7 +68,7 @@ setup() {
   run "$SCRIPT"
   local init="$GRADLE_HOME/init.d/testlens-init.gradle"
   assert_contains "$init" "task.systemProperty('app.testlens.build-tool.type', 'gradle')"
-  assert_contains "$init" "task.systemProperty('app.testlens.build-tool.version', project.gradle.gradleVersion)"
+  assert_contains "$init" "task.systemProperty('app.testlens.build-tool.version', org.gradle.util.GradleVersion.current().version)"
 }
 
 @test "log-files switch is included in init script" {
@@ -91,4 +92,19 @@ setup() {
   run "$SCRIPT"
   assert_success
   assert_file "$WORKDIR/gradle/home/init.d/testlens-init.gradle"
+}
+
+@test "init script is compatible with the configuration cache" {
+  export GRADLE_USER_HOME="$GRADLE_HOME"
+  echo "rootProject.name = 'demo'" > settings.gradle
+  # no java plugin, so the instrumentation dependency is not added and nothing is downloaded
+  echo "tasks.register('test', Test)" > build.gradle
+  run "$SCRIPT"
+  assert_success
+  # version managers such as mise need the real HOME to launch Gradle
+  export HOME="$REAL_HOME"
+  gradle --version > /dev/null 2>&1 || skip "gradle not available"
+  run gradle test --dry-run --configuration-cache --no-daemon
+  assert_success
+  assert_output --partial "Configuration cache entry stored"
 }

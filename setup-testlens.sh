@@ -109,7 +109,8 @@ final class TestLensSetup {
       task.environment('TESTLENS_ENV_PROPERTIES_FILE', envPropertiesFile.absolutePath)
       // Report the build tool and its version in the session's build environment
       task.systemProperty('app.testlens.build-tool.type', 'gradle')
-      task.systemProperty('app.testlens.build-tool.version', project.gradle.gradleVersion)
+      // Don't reference 'project' here: the TestListener below retains this closure, which breaks the configuration cache
+      task.systemProperty('app.testlens.build-tool.version', org.gradle.util.GradleVersion.current().version)
       if ('true'.equalsIgnoreCase('$WRITE_LOG_FILES')) {
         task.environment('TESTLENS_LOGS_DIR', logsDir.absolutePath)
       }
